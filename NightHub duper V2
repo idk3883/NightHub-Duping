@@ -1,0 +1,103 @@
+-- NightHub Dupe Teleport Script
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local placeId = game.PlaceId
+
+-- Create RemoteEvent if it doesn't exist
+local event = ReplicatedStorage:FindFirstChild("JoinPublicServer")
+if not event then
+	event = Instance.new("RemoteEvent")
+	event.Name = "JoinPublicServer"
+	event.Parent = ReplicatedStorage
+end
+
+-- Server-side teleport handler (fires when event is called)
+if game:GetService("RunService"):IsServer() then
+	event.OnServerEvent:Connect(function(player)
+		local url = "https://games.roblox.com/v1/games/"109983668079237"/servers/Public?sortOrder=Asc&limit=100"
+		local response = HttpService:GetAsync(url)
+		local data = HttpService:JSONDecode(response)
+
+		for _, server in ipairs(data.data) do
+			if server.playing < server.maxPlayers then
+				TeleportService:TeleportToPlaceInstance(placeId, server.id, player)
+				break
+			end
+		end
+	end)
+end
+
+-- LocalScript GUI
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local overlay = Instance.new("Frame")
+overlay.Size = UDim2.fromScale(1,1)
+overlay.BackgroundColor3 = Color3.new(0,0,0)
+overlay.BackgroundTransparency = 0
+overlay.Parent = gui
+
+local text = Instance.new("TextLabel")
+text.Parent = overlay
+text.Size = UDim2.fromScale(1,0.2)
+text.Position = UDim2.fromScale(0,0.4)
+text.BackgroundTransparency = 1
+text.TextColor3 = Color3.new(1,1,1)
+text.Font = Enum.Font.GothamBold
+text.TextScaled = true
+text.Text = "Script Loading..."
+
+-- Loading dots animation
+local loading = true
+task.spawn(function()
+	while loading do
+		for i = 1,3 do
+			if not loading then break end
+			text.Text = "Script Loading" .. string.rep(".", i)
+			task.wait(0.4)
+		end
+	end
+end)
+
+-- Wait ~4 seconds
+task.wait(4)
+loading = false
+text.Text = "Ready."
+task.wait(1)
+
+-- Fade overlay slightly
+TweenService:Create(
+	overlay,
+	TweenInfo.new(0.8),
+	{BackgroundTransparency = 0.2}
+):Play()
+
+-- Create "Dupe" button
+local button = Instance.new("TextButton")
+button.Parent = overlay
+button.Size = UDim2.fromScale(0.35,0.12)
+button.Position = UDim2.fromScale(0.325,0.6)
+button.Text = "Dupe"
+button.Font = Enum.Font.GothamBold
+button.TextScaled = true
+button.BackgroundColor3 = Color3.new(0,0,0)
+button.TextColor3 = Color3.new(1,1,1)
+button.BorderSizePixel = 0
+
+local corner = Instance.new("UICorner", button)
+corner.CornerRadius = UDim.new(0,18)
+
+local stroke = Instance.new("UIStroke", button)
+stroke.Color = Color3.new(1,1,1)
+stroke.Thickness = 2
+
+-- Teleport when pressed
+button.MouseButton1Click:Connect(function()
+	event:FireServer()
+end)
